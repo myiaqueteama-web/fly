@@ -1,0 +1,240 @@
+--[[
+  Script Local Roblox: Fly Button UI (Modern, Cute)
+  - Pequeno botão rosa claro "Fly" com detalhes brancos
+  - + e - para ajustar velocidade, número mostra velocidade atual
+  - Clicar em Fly ativa/desativa voo
+  - Visual moderno e fofo, UI minimalista
+  - Script local (StarterGui)
+]]
+
+-- CONFIGURAÇÕES
+local BUTTON_COLOR = Color3.fromRGB(255, 182, 193)  -- Rosa claro
+local DETAIL_COLOR = Color3.fromRGB(255,255,255)     -- Branco
+local ACCENT_COLOR = Color3.fromRGB(255, 240, 250)   -- Rosa mais claro
+local BUTTON_SIZE = UDim2.new(0, 70, 0, 30)
+local SPEED_MIN, SPEED_MAX, SPEED_STEP = 16, 120, 8
+local DEFAULT_SPEED = 32
+
+-- FUNÇÃO PARA CRIAR UI
+local function createFlyUI()
+    local player = game.Players.LocalPlayer
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "FlyCuteUI"
+    gui.ResetOnSpawn = false
+    gui.Parent = player:WaitForChild("PlayerGui")
+    
+    -- Main Frame
+    local main = Instance.new("Frame")
+    main.Name = "MainFrame"
+    main.Size = UDim2.new(0, 90, 0, 94)
+    main.Position = UDim2.new(0, 20, 0.6, 0)
+    main.BackgroundColor3 = ACCENT_COLOR
+    main.BackgroundTransparency = 0.2
+    main.BorderSizePixel = 0
+    main.Parent = gui
+    main.AnchorPoint = Vector2.new(0, 0.5)
+    main.ClipsDescendants = true
+    main.Active = true
+    main.Draggable = true
+
+    -- Fly Button
+    local flyBtn = Instance.new("TextButton")
+    flyBtn.Name = "FlyButton"
+    flyBtn.Size = BUTTON_SIZE
+    flyBtn.Position = UDim2.new(0.5, -35, 0, 8)
+    flyBtn.BackgroundColor3 = BUTTON_COLOR
+    flyBtn.BorderColor3 = DETAIL_COLOR
+    flyBtn.BorderSizePixel = 2
+    flyBtn.Text = "Fly"
+    flyBtn.Font = Enum.Font.GothamBold
+    flyBtn.TextColor3 = DETAIL_COLOR
+    flyBtn.TextSize = 18
+    flyBtn.Parent = main
+    flyBtn.AutoButtonColor = false
+
+    -- Fly Button Corner
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 10)
+    btnCorner.Parent = flyBtn
+
+    -- Fly Button Shadow
+    local btnShadow = Instance.new("UIStroke")
+    btnShadow.Color = Color3.fromRGB(235, 200, 210)
+    btnShadow.Thickness = 1.2
+    btnShadow.Parent = flyBtn
+
+    -- Speed Frame
+    local speedFrame = Instance.new("Frame")
+    speedFrame.Name = "SpeedFrame"
+    speedFrame.Size = UDim2.new(0, 70, 0, 38)
+    speedFrame.Position = UDim2.new(0.5, -35, 0, 42)
+    speedFrame.BackgroundTransparency = 1
+    speedFrame.Parent = main
+
+    -- Minus Button
+    local minusBtn = Instance.new("TextButton")
+    minusBtn.Name = "Minus"
+    minusBtn.Size = UDim2.new(0, 26, 0, 26)
+    minusBtn.Position = UDim2.new(0, 0, 0, 6)
+    minusBtn.BackgroundColor3 = BUTTON_COLOR
+    minusBtn.Text = "−"
+    minusBtn.Font = Enum.Font.Gotham
+    minusBtn.TextColor3 = DETAIL_COLOR
+    minusBtn.TextSize = 24
+    minusBtn.Parent = speedFrame
+    minusBtn.AutoButtonColor = true
+    local minusCorner = Instance.new("UICorner", minusBtn)
+    minusCorner.CornerRadius = UDim.new(0, 8)
+
+    -- Plus Button
+    local plusBtn = Instance.new("TextButton")
+    plusBtn.Name = "Plus"
+    plusBtn.Size = UDim2.new(0, 26, 0, 26)
+    plusBtn.Position = UDim2.new(1, -26, 0, 6)
+    plusBtn.BackgroundColor3 = BUTTON_COLOR
+    plusBtn.Text = "+"
+    plusBtn.Font = Enum.Font.Gotham
+    plusBtn.TextColor3 = DETAIL_COLOR
+    plusBtn.TextSize = 24
+    plusBtn.Parent = speedFrame
+    plusBtn.AutoButtonColor = true
+    local plusCorner = Instance.new("UICorner", plusBtn)
+    plusCorner.CornerRadius = UDim.new(0, 8)
+
+    -- Speed Display
+    local speedLabel = Instance.new("TextLabel")
+    speedLabel.Name = "SpeedDisplay"
+    speedLabel.Size = UDim2.new(0, 30, 0, 26)
+    speedLabel.Position = UDim2.new(0.5, -15, 0, 6)
+    speedLabel.BackgroundTransparency = 1
+    speedLabel.Text = tostring(DEFAULT_SPEED)
+    speedLabel.Font = Enum.Font.GothamBold
+    speedLabel.TextColor3 = Color3.fromRGB(245, 140, 180)
+    speedLabel.TextSize = 18
+    speedLabel.Parent = speedFrame
+
+    -- Cute shadow for main frame
+    local shadow = Instance.new("UIStroke")
+    shadow.Thickness = 2
+    shadow.Color = Color3.fromRGB(250, 220, 235)
+    shadow.Parent = main
+    local corner = Instance.new("UICorner", main)
+    corner.CornerRadius = UDim.new(0, 15)
+    local padding = Instance.new("UIPadding", main)
+    padding.Top = UDim.new(0,2)
+    padding.Bottom = UDim.new(0,2)
+    padding.Left = UDim.new(0,2)
+    padding.Right = UDim.new(0,2)
+
+    return {
+        gui = gui,
+        flyBtn = flyBtn,
+        minusBtn = minusBtn,
+        plusBtn = plusBtn,
+        speedLabel = speedLabel,
+        main = main
+    }
+end
+
+-- FLY SYSTEM
+local flying = false
+local flySpeed = DEFAULT_SPEED
+local flyConnection
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+
+local function setFlySpeed(ui)
+    ui.speedLabel.Text = tostring(flySpeed)
+end
+
+local function fly(on, speed)
+    local player = game.Players.LocalPlayer
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local hrp = char.HumanoidRootPart
+
+    if on then
+        if flyConnection then flyConnection:Disconnect() end
+        local bp = Instance.new("BodyPosition")
+        bp.Name = "FlyBodyPosition"
+        bp.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+        bp.P = 15000
+        bp.D = 750
+        bp.Position = hrp.Position
+        bp.Parent = hrp
+
+        local bg = Instance.new("BodyGyro")
+        bg.Name = "FlyBodyGyro"
+        bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+        bg.P = 15000
+        bg.CFrame = hrp.CFrame
+        bg.Parent = hrp
+
+        flyConnection = RunService.RenderStepped:Connect(function()
+            if not flying then return end
+            local move = Vector3.new()
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + Camera.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - Camera.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - Camera.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + Camera.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Camera.CFrame.UpVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Camera.CFrame.UpVector end
+            if move.Magnitude > 0 then
+                move = move.Unit * speed
+            end
+            bp.Position = hrp.Position + move
+            bg.CFrame = Camera.CFrame
+        end)
+    else
+        if flyConnection then flyConnection:Disconnect() end
+        if hrp:FindFirstChild("FlyBodyPosition") then hrp.FlyBodyPosition:Destroy() end
+        if hrp:FindFirstChild("FlyBodyGyro") then hrp.FlyBodyGyro:Destroy() end
+    end
+end
+
+-- CRIAR UI E LIGAR EVENTOS
+local ui = createFlyUI()
+setFlySpeed(ui)
+
+-- Botão Fly
+ui.flyBtn.MouseButton1Click:Connect(function()
+    flying = not flying
+    if flying then
+        ui.flyBtn.Text = "Stop"
+        ui.flyBtn.BackgroundColor3 = Color3.fromRGB(255, 140, 180)
+        fly(true, flySpeed)
+    else
+        ui.flyBtn.Text = "Fly"
+        ui.flyBtn.BackgroundColor3 = BUTTON_COLOR
+        fly(false)
+    end
+end)
+
+-- + e -
+ui.plusBtn.MouseButton1Click:Connect(function()
+    if flySpeed < SPEED_MAX then
+        flySpeed = math.min(SPEED_MAX, flySpeed + SPEED_STEP)
+        setFlySpeed(ui)
+        if flying then fly(true, flySpeed) end
+    end
+end)
+ui.minusBtn.MouseButton1Click:Connect(function()
+    if flySpeed > SPEED_MIN then
+        flySpeed = math.max(SPEED_MIN, flySpeed - SPEED_STEP)
+        setFlySpeed(ui)
+        if flying then fly(true, flySpeed) end
+    end
+end)
+
+-- Reset fly quando morrer
+game.Players.LocalPlayer.CharacterAdded:Connect(function()
+    if flying then
+        fly(false)
+        flying = false
+        ui.flyBtn.Text = "Fly"
+        ui.flyBtn.BackgroundColor3 = BUTTON_COLOR
+    end
+end)
+
+-- Dica: você pode mover o botão arrastando!
